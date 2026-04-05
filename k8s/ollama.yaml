@@ -1,0 +1,143 @@
+# =============================================================================
+# Ollama + Gemma 4 — Multi-Node Kubernetes Deployment
+#
+# Uses StatefulSet so each pod gets its own persistent volume (EBS).
+# Pods are spread across all 3 nodes using anti-affinity rules.
+# Load Balancer distributes requests across all pods.
+# =============================================================================
+
+# --- Namespace ---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ollama
+---
+
+# --- StatefulSet (each pod gets its own PVC, spread across nodes) ---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: ollama
+  namespace: ollama
+spec:
+  serviceName: ollama-headless
+  replicas: 3
+  podManagementPolicy: Parallel     # Start all 3 pods at once, not one-by-one
+  selector:
+    matchLabels:
+      app: ollama
+  template:
+    metadata:
+      labels:
+        app: ollama
+    spec:
+      # --- Spread pods across different nodes ---
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchLabels:
+                    app: ollama
+                topologyKey: kubernetes.io/hostname
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: ollama
+
+      containers:
+        - name: ollama
+          image: ollama/ollama:latest
+          ports:
+            - containerPort: 11434
+              name: http
+          resources:
+            requests:
+              cpu: "4"
+              memory: "16Gi"
+            limits:
+              cpu: "7"
+              memory: "28Gi"
+          volumeMounts:
+            - name: ollama-data
+              mountPath: /root/.ollama
+          readinessProbe:
+            httpGet:
+              path: /api/tags
+              port: 11434
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /api/tags
+              port: 11434
+            initialDelaySeconds: 15
+            periodSeconds: 30
+
+  # --- Each pod gets its own 50Gi EBS volume ---
+  volumeClaimTemplates:
+    - metadata:
+        name: ollama-data
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: gp2
+        resources:
+          requests:
+            storage: 50Gi
+---
+
+# --- Headless Service (required by StatefulSet, used for pod-to-pod DNS) ---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ollama-headless
+  namespace: ollama
+spec:
+  type: ClusterIP
+  clusterIP: None
+  selector:
+    app: ollama
+  ports:
+    - port: 11434
+      targetPort: 11434
+---
+
+# --- Load Balancer Service (distributes traffic across all 3 pods) ---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ollama
+  namespace: ollama
+spec:
+  type: LoadBalancer
+  selector:
+    app: ollama
+  ports:
+    - port: 80
+      targetPort: 11434
+---
+
+# --- HPA (scales pods from 3 to 9 based on CPU usage) ---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: ollama-hpa
+  namespace: ollama
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: StatefulSet
+    name: ollama
+  minReplicas: 3
+  maxReplicas: 9
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
