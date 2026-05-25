@@ -1,5 +1,5 @@
 """
-Gemma 4 on EKS — Production Chat Interface
+Ollama Models on EKS — Production Chat Interface
 Multi-node inference with real-time streaming, cluster dashboard, and performance metrics.
 Run: streamlit run chat_app.py
 """
@@ -12,7 +12,7 @@ import concurrent.futures
 
 # ---- Page Config ----
 st.set_page_config(
-    page_title="Gemma 4 on EKS",
+    page_title="Ollama Models on EKS",
     page_icon="https://upload.wikimedia.org/wikipedia/commons/thumb/2/2f/Google_2015_logo.svg/1200px-Google_2015_logo.svg.png",
     layout="wide",
     initial_sidebar_state="expanded",
@@ -225,7 +225,7 @@ def detect_endpoint():
 
 # ---- Sidebar ----
 with st.sidebar:
-    st.markdown("### Gemma 4 on EKS")
+    st.markdown("### Ollama Models on EKS")
     st.caption("Multi-node Kubernetes inference cluster")
 
     st.divider()
@@ -257,13 +257,13 @@ with st.sidebar:
     # Model settings
     st.markdown("##### Model")
     model_name = st.selectbox(
-        "Model", ["gemma4", "gemma4:e2b", "gemma4:e4b", "gemma4:26b"],
+        "Model", ["gpt-oss", "gemma4", "gemma4:e2b", "gemma4:e4b", "gemma4:26b"],
         label_visibility="collapsed",
     )
 
     system_prompt = st.text_area(
         "System Prompt",
-        value="You are a helpful AI assistant powered by Google's Gemma 4, running on a 3-node Kubernetes cluster on AWS EKS.",
+        value="You are a helpful AI assistant running on a 3-node Kubernetes cluster on AWS EKS.",
         height=80,
     )
 
@@ -302,8 +302,8 @@ with tab_chat:
     # Header
     st.markdown("""
     <div class="header-bar">
-        <h1>Gemma 4 Chat</h1>
-        <p>Google's Gemma 4 running on 3-node EKS cluster &mdash; load-balanced across 3 Availability Zones</p>
+        <h1>Ollama Models Chat</h1>
+        <p>Run multiple Ollama models on your 3-node EKS cluster &mdash; load-balanced across 3 Availability Zones</p>
         <div style="margin-top: 12px;">
             <span class="cluster-badge"><span class="dot"></span> 3 Nodes (m5.2xlarge)</span>
             <span class="cluster-badge"><span class="dot"></span> 3 AZs (us-east-1)</span>
@@ -339,7 +339,7 @@ with tab_chat:
                 st.caption(msg["metadata"])
 
     # Chat input
-    if prompt := st.chat_input("Ask Gemma 4 anything..."):
+    if prompt := st.chat_input("Ask your selected model anything..."):
         st.session_state.messages.append({"role": "user", "content": prompt})
         with st.chat_message("user"):
             st.markdown(prompt)

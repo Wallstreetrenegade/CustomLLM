@@ -76,23 +76,24 @@ log "Ollama StatefulSet deployed — waiting for all 3 pods..."
 kubectl rollout status statefulset/ollama -n ollama --timeout=300s
 log "All 3 Ollama pods are running"
 
-# ---- Step 4: Pull Gemma 4 model on ALL pods ----
+# ---- Step 4: Pull default models on ALL pods ----
 echo ""
-echo "Step 4/5: Pulling Gemma 4 model on all 3 pods (each downloads ~10GB)..."
+echo "Step 4/5: Pulling default models on all 3 pods..."
 echo "  (This runs in parallel across all pods)"
 
-# Pull model on all 3 pods in parallel
-for i in 0 1 2; do
-  (
-    echo "  Pod ollama-$i: starting download..."
-    kubectl exec -n ollama "ollama-$i" -- ollama pull gemma4
-    echo -e "  ${GREEN}Pod ollama-$i: model ready!${NC}"
-  ) &
+for model in gemma4 gpt-oss; do
+  echo "  Pulling $model on all pods..."
+  for i in 0 1 2; do
+    (
+      echo "  Pod ollama-$i: starting $model download..."
+      kubectl exec -n ollama "ollama-$i" -- ollama pull "$model"
+      echo -e "  ${GREEN}Pod ollama-$i: $model ready!${NC}"
+    ) &
+  done
+  wait
+  echo "  $model is available on all 3 pods"
 done
-
-# Wait for all downloads to finish
-wait
-log "Gemma 4 model downloaded on all 3 pods!"
+log "Default models downloaded on all 3 pods!"
 
 # ---- Step 5: Verify multi-node spread ----
 echo ""
@@ -122,7 +123,7 @@ echo ""
 echo "  Cluster:  ollama-gemma4"
 echo "  Nodes:    3x m5.2xlarge (us-east-1a, 1b, 1c)"
 echo "  Pods:     3 Ollama replicas (1 per node)"
-echo "  Model:    Gemma 4"
+echo "  Models:   Gemma 4 + gpt-oss"
 echo ""
 
 if [ -n "$LB" ]; then
@@ -130,7 +131,7 @@ if [ -n "$LB" ]; then
   echo "    http://$LB"
   echo ""
   echo "  Quick test:"
-  echo "    curl http://$LB/api/generate -d '{\"model\":\"gemma4\",\"prompt\":\"Hello!\",\"stream\":false}'"
+  echo "    curl http://$LB/api/generate -d '{\"model\":\"gpt-oss\",\"prompt\":\"Hello!\",\"stream\":false}'"
 else
   echo "  LoadBalancer still provisioning. Get it with:"
   echo "    kubectl get svc ollama -n ollama"

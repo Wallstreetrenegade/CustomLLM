@@ -21,3 +21,5 @@ Thumbs.db
 models/
 *.bin
 *.safetensors
+
+__pycache__/
